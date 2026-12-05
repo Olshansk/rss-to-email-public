@@ -1,0 +1,83 @@
+# RSS-to-Email <!-- omit in toc -->
+
+Read your RSS and Atom feeds in your inbox as a digest or one email per post. GitHub Actions runs the schedule, Resend sends the email, and Git stores which posts you’ve seen.
+
+| Blogtrottr email | RSS-to-Email setup | Simon Willison feed preview |
+| --- | --- | --- |
+| ![A cropped Blogtrottr email from Simon Willison’s Weblog](docs/images/blogtrottr.png) | ![The make onboard prompts with example addresses and delivery disabled](docs/images/onboarding.png) | ![RSS-to-Email rendering a post from Simon Willison’s Weblog](docs/images/simon-preview.png) |
+
+The inbox example is cropped to the message content. Both email examples show material from [Simon Willison’s Weblog](https://simonwillison.net/).
+
+[Try it](#try-it) · [Send email](#send-email) · [Pricing](#pricing) · [Reference](#reference)
+
+## Try it
+
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) and Make installed:
+
+```bash
+git clone https://github.com/Olshansk/rss-to-email-public.git
+```
+
+```bash
+cd rss-to-email-public
+```
+
+```bash
+make preview
+```
+
+Open `preview.html` in your browser. The preview fetches the sample feeds and writes HTML without an account, API key, email delivery, or a state update. Run `make onboard` to try your own feed URLs. Keep the example email addresses for previewing.
+
+## Send email
+
+1. Fork this repo for public settings, or push a copy to a new private repo to keep your inbox address, feed URLs, and reading history private.
+2. Run `make onboard` in your copy. Set the destination inbox and a sender on a domain you’ve [verified in Resend](https://resend.com/domains).
+3. Create a [Resend sending key](https://resend.com/api-keys) and save it as the `RESEND_API_KEY` Actions secret in your copy.
+4. Set `delivery_enabled: true` in `feeds.yaml`. If you change the schedule, run `make sync-schedule`. Commit the config and any workflow change to your default branch.
+5. Enable Actions in your copy if prompted, then run **Send RSS Digest** once from the Actions tab or wait for the schedule.
+
+The first run can send older posts still in the feeds. It sends up to `digest.max_items` posts, and the workflow needs permission to push its state to the default branch.
+
+<details>
+<summary>Timing and email layout</summary>
+
+The default schedule is daily at 14:00 UTC. Use `schedule.frequency` for `hourly`, `daily`, or `weekly` (Monday), and `schedule.hour_utc` for the daily or weekly hour. GitHub can delay scheduled runs.
+
+In [`feeds.yaml`](feeds.yaml), use `digest.mode: digest` for one message per batch or `digest.mode: per_entry` for one message per post. In per-entry mode, `max_items` caps emails per run and the preview shows the first email.
+
+Choose `minimal`, `hackernews`, or `dark` for `digest.template`. Add your own Jinja template to [`templates/`](templates/) and use its filename without `.html`. The default template keeps links, lists, quotes, and code from feed HTML. Use the `feed_summary` filter in custom templates to sanitize feed excerpts.
+
+</details>
+
+## Pricing
+
+USD as of December 5, 2026.
+
+| Service | Cost | What it covers |
+| --- | --- | --- |
+| RSS-to-Email | Free (MIT) | Local preview and the software. Automated delivery uses GitHub Actions and Resend. |
+| Blogtrottr | Free with ads. No Ads is $10.59 / 6 months or $18.99 / year. | Hosted RSS-to-email with unlimited subscriptions on these tiers. [Plans and pricing](https://blogtrottr.com/pricing/?cur=usd) |
+| Resend | Free for 3,000 emails / month and 100 / day. Pro is $20 / month for 50,000. | Email delivery. Regular sending uses a verified domain, which may cost extra if you need to buy one. [Transactional pricing](https://resend.com/pricing?product=transactional) |
+| GitHub Actions | Free on standard runners in public repos. Private repos draw from the account’s included usage. | Scheduled runs. Private usage beyond the included allowance can incur charges. [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+
+## Reference
+
+<details>
+<summary>Deduplication and delivery recovery</summary>
+
+Actions saves seen item IDs in `state/feed-cache.json` after successful sends. State belongs to the Git repository, so changing the recipient keeps the same history. A new copy of this release starts with empty state.
+
+If sending succeeds but the state push fails, restore `state/feed-cache.json` from the run’s `digest-state` artifact before retrying. After an ambiguous provider error, check Resend activity before rerunning. A retry can send duplicates if the provider accepted the email and the workflow failed before saving state.
+
+</details>
+
+<details>
+<summary>Development and agent-assisted setup</summary>
+
+Run `make check` for lint, format, schedule, and test checks. The integration tests use a loopback feed and fake sender to verify preview, state persistence, and deduplication.
+
+Coding agents can follow the [repo-local setup guide](.agents/skills/rss-to-email-setup/SKILL.md).
+
+</details>
+
+[MIT License](LICENSE)
